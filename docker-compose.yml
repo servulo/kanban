@@ -41,6 +41,21 @@ services:
     networks:
       - internal
 
+  # Acesso externo via Cloudflare Tunnel (não abre portas no roteador)
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Defina CLOUDFLARE_TUNNEL_TOKEN no arquivo .env}
+    depends_on:
+      - web
+    networks:
+      - internal
+    profiles:
+      - tunnel
+
+  # Opcional: HTTPS direto no servidor (portas 80/443 abertas no roteador)
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -59,6 +74,8 @@ services:
     networks:
       - internal
       - edge
+    profiles:
+      - direct
 
 networks:
   internal:

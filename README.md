@@ -2,63 +2,42 @@
 
 Aplicação web pessoal para organizar tarefas em estilo Kanban.
 
-- Domínio de produção: **https://kanban.servulo.dev.br**
-- Pasta no servidor: `/srv/kanban`
+- Domínio: **https://kanban.servulo.dev.br**
+- Servidor: `/srv/kanban`
+- Acesso externo recomendado: **Cloudflare Tunnel** (sem abrir portas no roteador)
 
 ## Stack
 
 - Frontend: React + Vite + TypeScript
 - Backend: Node.js + Express + Prisma
 - Banco: PostgreSQL
-- Proxy HTTPS: Caddy (Let's Encrypt)
+- Túnel: Cloudflare (`cloudflared`)
+- Opcional: Caddy (HTTPS direto nas portas 80/443)
 
-## Deploy no Ubuntu (`/srv/kanban`)
+## Deploy no Ubuntu com Cloudflare Tunnel
 
-### 1. DNS
+Guia completo: [docs/CLOUDFLARE-TUNNEL.md](docs/CLOUDFLARE-TUNNEL.md)
 
-Crie um registro **A** (e/ou **AAAA**) para:
-
-```text
-kanban.servulo.dev.br -> IP_PUBLICO_DO_SERVIDOR
-```
-
-As portas **80** e **443** precisam estar abertas no firewall.
-
-### 2. Clonar o repositório
+Resumo:
 
 ```bash
 sudo mkdir -p /srv/kanban
 sudo chown "$USER:$USER" /srv/kanban
 git clone https://github.com/servulo/kanban.git /srv/kanban
 cd /srv/kanban
-```
 
-### 3. Instalar Docker
-
-```bash
 sudo bash scripts/install-docker.sh
 sudo usermod -aG docker "$USER"
-# saia e entre na sessão SSH para aplicar o grupo docker
-```
+# reconecte o SSH
 
-### 4. Configurar ambiente
-
-```bash
 cp .env.example .env
-nano .env
-```
-
-Altere pelo menos `POSTGRES_PASSWORD`.
-
-### 5. Publicar
-
-```bash
+nano .env   # POSTGRES_PASSWORD + CLOUDFLARE_TUNNEL_TOKEN
 bash scripts/deploy.sh
 ```
 
-Acesse: https://kanban.servulo.dev.br
+No painel Zero Trust, o hostname `kanban.servulo.dev.br` deve apontar para **`http://web:80`**.
 
-### Atualizar depois de um push
+### Atualizar
 
 ```bash
 cd /srv/kanban
@@ -66,13 +45,23 @@ git pull
 bash scripts/deploy.sh
 ```
 
-### Logs úteis
+### Logs
 
 ```bash
-docker compose logs -f caddy
+docker compose logs -f cloudflared
 docker compose logs -f api
 docker compose ps
 ```
+
+## Modo alternativo: Caddy (portas abertas)
+
+Se preferir expor 80/443 no roteador em vez do túnel:
+
+```env
+COMPOSE_PROFILES=direct
+```
+
+(e remova/ignore `CLOUDFLARE_TUNNEL_TOKEN`)
 
 ## Desenvolvimento local
 
@@ -84,6 +73,3 @@ cd client && cp .env.example .env && npm install && npm run dev
 
 - API: http://localhost:3001
 - App: http://localhost:5173
-
-> Em desenvolvimento local o `docker-compose.yml` de produção sobe Caddy na 80/443.
-> Para só o banco, use: `docker compose up -d db`
